@@ -2,6 +2,7 @@
 .env
 .env.local
 .env.*.local
+IMPLEMENTATIONAL_TEST.md
 
 QSR_Agentic_Insights_Dataset.xlsx
 

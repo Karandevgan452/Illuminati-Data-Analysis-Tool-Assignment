@@ -1,129 +1,270 @@
-# QuickBite Agentic Analytics
+# QuickBite Agentic Analytics — Production Platform Documentation
 
-An Agentic AI decision-support system built for the **QuickBite QSR** dataset. This application interprets natural language business questions, formulates structured execution plans, invokes deterministic analytical tools backed by DuckDB, performs multi-step root-cause investigations, and synthesizes evidence-backed business insights.
+> **QuickBite QSR Agentic Decision-Support Platform**  
+> An enterprise-grade, agentic AI analytics engine designed for QuickBite QSR operations. It interprets natural-language business questions, generates structured tool execution plans, executes deterministic SQL queries over DuckDB, conducts multi-step root-cause investigations, and synthesizes evidence-backed business insights.
 
 ---
 
-## Architecture Overview
+## 1. Executive Summary & Architecture
+
+### Core Architectural Principle
+
+> **The LLM interprets intent and plans tools. Deterministic code and DuckDB perform calculations. The dataset remains the single source of truth. The final LLM synthesizes evidence.**
 
 ```text
-User Question
-    │
-    ▼
-Orchestrator Agent (Groq LLM) ──► Intent & Tool Plan
-    │
-    ▼
-Tool Registry ──► Analytical Tools (Deterministic Python & SQL)
-    │
-    ▼
-DuckDB Database Service ──► Excel Dataset (Source of Truth)
-    │
-    ├──► Direct Analytical Result ──────────┐
-    │                                       │
-    ▼                                       ▼
-Investigation Agent (Multi-step) ──► Insight Synthesizer Agent (Groq LLM)
-                                            │
-                                            ▼
-                                   Structured Business Answer
+                                  USER
+                                   │
+                         (Natural Language Question)
+                                   │
+                                   ▼
+                        ORCHESTRATOR AGENT (Agent A)
+                               (Groq LLM)
+                                   │
+                       "What analysis is needed?"
+                                   │
+                                   ▼
+                             TOOL REGISTRY
+                                   │
+         ┌─────────────────────────┼─────────────────────────┐
+         ▼                         ▼                         ▼
+   Overall Metrics Tool     Store Ranking Tool       SKU & Channel Tools
+         │                         │                         │
+         └─────────────────────────┼─────────────────────────┘
+                                   │
+                                   ▼
+                         DUCKDB ANALYTICS SERVICE
+                                   │
+                           (Real SQL Execution)
+                                   │
+                    ┌──────────────┴──────────────┐
+                    ▼                             ▼
+         INVESTIGATION AGENT (Agent B)      DIRECT RESULTS
+          (Multi-step Q8 Root-Cause)              │
+                    │                             │
+                    └──────────────┬──────────────┘
+                                   │
+                                   ▼
+                        INSIGHT SYNTHESIZER (Agent C)
+                               (Groq LLM)
+                                   │
+                         (Structured Business Answer)
+                                   │
+                                   ▼
+                         NEXT.JS REACT DASHBOARD
 ```
 
-### Core Architecture Principles
-
-1. **LLM = Intent, Tool Planning, Interpretation, Synthesis**
-2. **Code & SQL = Data Retrieval, Calculations, Strict Validation**
-3. **Dataset = Source of Truth** — The LLM is never allowed to invent or calculate numbers directly.
-
 ---
 
-## Key Business Metric Definitions
-
-| Metric | Definition / Calculation | Source Column |
-|---|---|---|
-| **Revenue** | Billed revenue including taxes | `Orders.NET_REVENUE` |
-| **Order Volume** | Unique order count | `COUNT(DISTINCT Orders.ORDER_ID)` |
-| **AOV** | Average Order Value | `SUM(NET_REVENUE) / COUNT(DISTINCT ORDER_ID)` |
-| **SKU Quantity** | Total units sold per SKU | `SUM(Order_Details.QUANTITY)` |
-| **SKU Revenue** | Total net line value | `SUM(Order_Details.LINE_NET_VALUE)` |
-
----
-
-## Dataset & Period Interpretation Rules
-
-- **Maximum Dataset Date:** `2026-07-31`
-- **Last 3 Calendar Months:** `May 2026`, `June 2026`, `July 2026` (determined relative to dataset max date, not machine clock).
-- **Consistently Declined (Q8):** Defined strictly as monotonic decline across the 3 months: `May > June > July`.
-- **City Decline (Q5):** First-to-last month decline: `July Revenue < May Revenue`.
-- **Weekend vs Weekday (Q6):** Evaluated using `Calendar.DAY_TYPE`.
-- **Festive vs Normal (Q7):** Evaluated across full dataset using `Calendar.FESTIVE_PERIOD`.
-
----
-
-## Repository Structure
+## 2. Codebase Architecture & Directory Structure
 
 ```text
-.
-├── PLAN.md                     # Master implementation plan & specification
-├── README.md                   # Project documentation & setup guide
-├── .env.example                # Sample environment configuration
-├── .gitignore                  # Git exclusion rules
-├── QSR_Agentic_Insights_Dataset.xlsx  # Source dataset
+Illuminati-Data-Analysis-Tool-Assignment/
+├── PLAN.md                             # Master product implementation blueprint
+├── README.md                           # Comprehensive documentation (this file)
+├── IMPLEMENTATIONAL_TEST.md            # Execution manual & golden test suite
+├── .env.example                        # Configuration template for backend & frontend
+├── .gitignore                          # Git exclusion rules
+├── QSR_Agentic_Insights_Dataset.xlsx  # Primary Excel source dataset (50 stores, 20k orders)
 │
-├── backend/                    # Python / FastAPI / DuckDB Backend
+├── backend/                            # Python 3.12 / FastAPI / DuckDB Backend
+│   ├── requirements.txt                # Backend dependencies
 │   ├── app/
-│   │   ├── main.py             # FastAPI entrypoint
-│   │   ├── core/               # Configuration & error definitions
-│   │   ├── data/               # Dataset loader, catalog & quality checks
-│   │   ├── analytics/          # DuckDB engine, period resolver & SQL tools
-│   │   ├── tools/              # Structured tool registry & implementations
-│   │   ├── llm/                # Groq client, prompts & schemas
-│   │   ├── agents/             # Orchestrator, Investigation & Insight agents
-│   │   ├── api/                # REST endpoints (/api/chat, /api/health, etc.)
-│   │   └── observability/      # Centralized logging & tracing middleware
-│   ├── tests/                  # Unit, integration, agent & API tests
-│   └── requirements.txt        # Backend dependencies
+│   │   ├── main.py                     # FastAPI application entrypoint & middleware mounting
+│   │   ├── core/                       # Core configuration, domain types, exceptions
+│   │   │   ├── config.py               # pydantic-settings environment parser
+│   │   │   ├── errors.py               # Exception hierarchy (QuickBiteError, DatasetValidationError)
+│   │   │   └── types.py                # Domain models (AgentState, Period, AgentTraceStep)
+│   │   ├── data/                       # Ingestion, catalog schemas, startup quality checks
+│   │   │   ├── catalog.py              # Sheet schemas, PK/FK rules, column definitions
+│   │   │   ├── loader.py               # Excel reader, datetime parser, DuckDB table registration
+│   │   │   └── quality.py              # 10 startup dataset integrity validation rules
+│   │   ├── analytics/                  # SQL Engine & Period Resolution
+│   │   │   ├── duckdb_service.py       # Parameterized DuckDB query service
+│   │   │   ├── period_resolver.py      # Dataset-relative time period resolver (May-July 2026)
+│   │   │   └── metric_definitions.py   # Standardized SQL metric constants
+│   │   ├── tools/                      # Analytical Tool Registry & Implementation
+│   │   │   ├── registry.py             # Central tool registry mapping names to functions
+│   │   │   ├── overall_metrics.py      # Q1: 3-Month metrics & monthly breakdown
+│   │   │   ├── store_analysis.py       # Q2: Top 5 & Bottom 5 store rankings
+│   │   │   ├── channel_analysis.py     # Q3: Sales channel performance & revenue share
+│   │   │   ├── sku_analysis.py         # Q4: Top SKUs by quantity & net revenue
+│   │   │   ├── city_analysis.py        # Q5: City revenue series & decline classification
+│   │   │   ├── calendar_analysis.py    # Q6 & Q7: Weekend/Weekday & Festive performance
+│   │   │   └── root_cause.py           # Q8: Strict monotonic decline & store driver analysis
+│   │   ├── llm/                        # LLM Client, Prompts & Schemas
+│   │   │   ├── groq_client.py          # Groq API client with fallback mock mode
+│   │   │   ├── prompts.py              # System prompts for Orchestrator, Investigation, Insight
+│   │   │   └── schemas.py              # Pydantic schemas (OrchestratorPlan, InsightSynthesis)
+│   │   ├── agents/                     # Multi-Agent Workflow Implementation
+│   │   │   ├── orchestrator.py         # Agent A: Query routing & plan creation
+│   │   │   ├── investigation.py        # Agent B: Multi-step root-cause driver investigation
+│   │   │   └── insight.py              # Agent C: Evidence-based response synthesizer
+│   │   ├── api/                        # REST API Routes & Schemas
+│   │   │   ├── schemas.py              # Request/Response payloads (ChatRequest, ChatResponse)
+│   │   │   └── routes_chat.py          # POST /api/chat endpoint handler
+│   │   └── observability/              # Centralized Logging & Tracing
+│   │       ├── context.py              # Python contextvars for request_id / agent_run_id
+│   │       ├── logging.py              # structlog JSON logger setup with secret redactor
+│   │       └── middleware.py           # FastAPI HTTP request tracing middleware
+│   └── tests/                          # Automated Pytest Test Suite
+│       ├── test_skeleton.py            # App skeleton tests
+│       ├── api/test_routes.py          # API route integration tests
+│       └── unit/                       # Unit test suites (data, analytics, tools, agents, llm, logging)
 │
-└── frontend/                   # Next.js / React / TypeScript UI
-    ├── src/                    # Components, pages, & API client
-    └── package.json            # Frontend dependencies
+└── frontend/                           # Next.js 14 / React 18 / Tailwind CSS UI
+    ├── package.json                    # Node dependencies
+    ├── next.config.js                  # Next.js config with API proxy rewrites
+    ├── tailwind.config.js              # Tailwind styling config
+    └── src/
+        ├── app/                        # Next.js App Router (layout.tsx, page.tsx, globals.css)
+        ├── components/                 # React UI Components
+        │   ├── Header.tsx              # Executive header with backend health badge
+        │   ├── SampleQuestions.tsx     # Q1–Q8 evaluation question shortcut buttons
+        │   ├── ChatInterface.tsx       # Timeline, input bar, state management
+        │   ├── MetricCards.tsx         # Revenue, Orders, AOV summary cards
+        │   ├── DataTable.tsx           # Store rankings, SKU rankings, city trends, Q8 decline tables
+        │   ├── AnalyticsCharts.tsx     # Recharts revenue trend bar chart & channel donut chart
+        │   └── DeveloperTraceModal.tsx # Collapsible developer trace timeline modal
+        ├── lib/api.ts                  # REST API client
+        └── types/index.ts              # TypeScript interfaces
 ```
 
 ---
 
-## Quick Start Guide
+## 3. Business Metric Definitions
+
+All analytics strictly enforce glossary rules to prevent mixing line-item values with order-level metrics:
+
+| Metric | Calculation / SQL Formula | Source Column | Definition |
+|---|---|---|---|
+| **Billed Revenue** | `SUM(NET_REVENUE)` | `Orders.NET_REVENUE` | Final billed order value including tax. |
+| **Order Volume** | `COUNT(DISTINCT ORDER_ID)` | `Orders.ORDER_ID` | Total count of distinct billed orders. |
+| **Average Order Value (AOV)** | `SUM(NET_REVENUE) / COUNT(DISTINCT ORDER_ID)` | `Orders.NET_REVENUE` & `ORDER_ID` | Net revenue per order. |
+| **SKU Quantity** | `SUM(QUANTITY)` | `Order_Details.QUANTITY` | Total units sold for a product. |
+| **SKU Revenue** | `SUM(LINE_NET_VALUE)` | `Order_Details.LINE_NET_VALUE` | Total net revenue generated by line item. |
+
+---
+
+## 4. Dataset Specification & Quality Rules
+
+Workbook File: `QSR_Agentic_Insights_Dataset.xlsx`
+
+### Dimensions & Baselines
+
+- **Stores:** 50 (`Store_Master`)
+- **SKUs:** 30 (`Product_Master`)
+- **Customers:** 5,000 (`Customer_Master`)
+- **Promotions:** 6 (`Promotions`)
+- **Calendar Days:** 365 (`Calendar`)
+- **Orders:** 20,000 (`Orders`)
+- **Order Details:** 49,834 (`Order_Details`)
+- **Dataset Max Date:** `2026-07-31`
+- **Full Dataset Revenue:** ₹13,612,030.05
+- **Full Dataset Orders:** 20,000
+- **Full Dataset AOV:** ₹680.60
+
+### Startup Data Validation (Fail-Fast)
+
+Upon startup, `DataQualityValidator` enforces 10 strict validation checks before serving queries:
+1. Required sheets exist (`Store_Master`, `Product_Master`, `Customer_Master`, `Promotions`, `Calendar`, `Orders`, `Order_Details`).
+2. Column schema completeness.
+3. Primary Key uniqueness (`STORE_ID`, `SKU_ID`, `CUSTOMER_ID`, `PROMO_ID`, `DATE`, `ORDER_ID`, `ORDER_DETAIL_ID`).
+4. Foreign Key referential integrity (`Orders.STORE_ID` -> `Store_Master`, `Order_Details.ORDER_ID` -> `Orders`, `Order_Details.SKU_ID` -> `Product_Master`).
+5. Date range coverage (Max date must evaluate to `2026-07-31`).
+6. Non-negative monetary values check (`NET_REVENUE`, `LINE_NET_VALUE` >= 0).
+7. Calendar join coverage (all order dates must exist in `Calendar.DATE`).
+
+If any check fails, `DatasetValidationError` is raised immediately to prevent serving corrupted analytics.
+
+---
+
+## 5. Time Period & Interpretation Rules
+
+- **Dataset-Relative "Last 3 Months":** Evaluates relative to dataset max date `2026-07-31` (never using system clock).  
+  Resolved period: **May 2026**, **June 2026**, **July 2026** (`2026-05-01` to `2026-07-31`).
+- **Q5 City Revenue Decline:** Evaluated as `July Revenue < May Revenue`. (Declining cities: **Hyderabad** at -4.03% and **Kolkata** at -1.30%).
+- **Q8 Strict Monotonic Store Decline:** Evaluated strictly as `May Revenue > June Revenue > July Revenue`.  
+  Detected stores: **ST039, ST042, ST030, ST015, ST011, ST010, ST016, ST007, ST002** (exactly 9 stores).
+
+---
+
+## 6. Environment Variables
+
+Template provided in `.env.example`:
+
+```bash
+# -----------------------------------------------------------------------------
+# Backend (FastAPI / Python) Settings
+# -----------------------------------------------------------------------------
+GROQ_API_KEY=gsk_dummy_groq_api_key_placeholder
+GROQ_MODEL=llama-3.3-70b-versatile
+DATASET_PATH=QSR_Agentic_Insights_Dataset.xlsx
+HOST=0.0.0.0
+PORT=8000
+LOG_LEVEL=INFO
+ENV=development
+
+# -----------------------------------------------------------------------------
+# Frontend (Next.js / React) Settings
+# -----------------------------------------------------------------------------
+NEXT_PUBLIC_API_URL=http://localhost:8000
+```
+
+---
+
+## 7. Installation & Quick Start
 
 ### Prerequisites
-
 - Python 3.12+
 - Node.js 20+ & npm
 
 ### Backend Setup
 
-1. Navigate to `backend/`:
-   ```bash
-   cd backend
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
-2. Copy environment file:
-   ```bash
-   cp ../.env.example .env
-   ```
-3. Run tests:
-   ```bash
-   pytest
-   ```
-4. Start backend server:
-   ```bash
-   uvicorn app.main:app --reload --port 8000
-   ```
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp ../.env.example .env
+```
+
+### Run Backend Tests
+
+```bash
+PYTHONPATH=app .venv/bin/pytest backend/tests
+```
+
+### Start Backend FastAPI Server
+
+```bash
+.venv/bin/uvicorn app.main:app --reload --port 8000
+```
+
+Backend will run at: `http://localhost:8000` (Swagger docs at `http://localhost:8000/docs`).
+
+---
 
 ### Frontend Setup
 
-1. Navigate to `frontend/`:
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   ```
-2. Open browser at `http://localhost:3000`.
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Frontend will run at: `http://localhost:3000`.
+
+### Build Frontend for Production
+
+```bash
+npm --prefix frontend run build
+```
+
+---
+
+## 8. Observability & Security
+
+- **Structured JSON Logging:** Implemented using `structlog` outputting machine-readable JSON to `stdout`.
+- **Request Tracing:** Every HTTP request receives or preserves an `X-Request-ID` header.
+- **Secret Redaction:** Logs automatically scrub secret strings matching `gsk_*` or `GROQ_API_KEY`, replacing them with `[REDACTED_API_KEY]`.
+- **SQL Safety:** No text-to-SQL or arbitrary code execution is permitted. The LLM only selects from registered analytical tools.

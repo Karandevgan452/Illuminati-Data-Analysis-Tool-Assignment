@@ -73,18 +73,24 @@ class GroqClient:
         """Deterministic mock responses for unit testing and offline development."""
         lower_p = prompt.lower()
 
-        # Orchestrator plan mocks
-        if "top 5 and bottom 5 stores" in lower_p or "top 5 stores" in lower_p:
+        # Orchestrator plan mocks (order specific checks before general ones)
+        if "consistently declined" in lower_p:
+            return json.dumps({
+                "intent": "STORE_ROOT_CAUSE",
+                "selected_tools": ["find_consistently_declining_stores"],
+                "requires_investigation": True
+            })
+        elif "city" in lower_p or "decline" in lower_p:
+            return json.dumps({
+                "intent": "CITY_TRENDS",
+                "selected_tools": ["get_city_revenue_trends"],
+                "requires_investigation": False
+            })
+        elif "top 5 and bottom 5 stores" in lower_p or "top 5 stores" in lower_p:
             return json.dumps({
                 "intent": "STORE_RANKING",
                 "selected_tools": ["get_store_rankings"],
                 "requires_investigation": False
-            })
-        elif "consistently declined" in lower_p:
-            return json.dumps({
-                "intent": "STORE_ROOT_CAUSE",
-                "selected_tools": ["find_consistently_declining_stores", "analyze_store_drivers"],
-                "requires_investigation": True
             })
         elif "total revenue" in lower_p or "last 3 months" in lower_p:
             return json.dumps({

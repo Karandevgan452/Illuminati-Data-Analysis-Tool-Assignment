@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.api.routes_chat import router as chat_router
+from app.api.schemas import HealthResponse, MetadataResponse
 from app.core.config import settings
 
 app = FastAPI(
@@ -16,18 +18,23 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Register API Router
+app.include_router(chat_router)
 
-@app.get("/api/health")
-def health_check() -> dict[str, str]:
+
+@app.get("/api/health", response_model=HealthResponse)
+def health_check() -> HealthResponse:
     """Basic health check endpoint."""
-    return {"status": "ok", "environment": settings.ENV}
+    return HealthResponse(status="ok", environment=settings.ENV)
 
 
-@app.get("/api/metadata")
-def metadata() -> dict[str, str]:
+@app.get("/api/metadata", response_model=MetadataResponse)
+def metadata() -> MetadataResponse:
     """Dataset metadata and coverage information."""
-    return {
-        "dataset": settings.DATASET_PATH,
-        "max_date": "2026-07-31",
-        "last_3_months": "May 2026 - July 2026",
-    }
+    return MetadataResponse(
+        dataset=settings.DATASET_PATH,
+        max_date="2026-07-31",
+        last_3_months="May 2026 - July 2026",
+        total_stores=50,
+        total_orders=20000,
+    )

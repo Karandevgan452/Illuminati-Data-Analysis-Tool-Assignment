@@ -3,6 +3,9 @@
 .env.local
 .env.*.local
 
+QSR_Agentic_Insights_Dataset.xlsx
+
+PLAN.md
 # Python
 __pycache__/
 *.py[cod]

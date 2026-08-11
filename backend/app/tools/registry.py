@@ -7,6 +7,7 @@ from app.tools.channel_analysis import get_channel_performance
 from app.tools.sku_analysis import get_top_skus
 from app.tools.city_analysis import get_city_revenue_trends
 from app.tools.calendar_analysis import get_weekend_weekday_performance, get_festive_performance
+from app.tools.root_cause import find_consistently_declining_stores, analyze_store_drivers
 
 TOOL_REGISTRY: dict[str, Callable[..., Any]] = {
     "get_last_3_month_metrics": get_last_3_month_metrics,
@@ -16,6 +17,8 @@ TOOL_REGISTRY: dict[str, Callable[..., Any]] = {
     "get_city_revenue_trends": get_city_revenue_trends,
     "get_weekend_weekday_performance": get_weekend_weekday_performance,
     "get_festive_performance": get_festive_performance,
+    "find_consistently_declining_stores": find_consistently_declining_stores,
+    "analyze_store_drivers": analyze_store_drivers,
 }
 
 

@@ -3,12 +3,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes_chat import router as chat_router
 from app.api.schemas import HealthResponse, MetadataResponse
 from app.core.config import settings
+from app.observability.middleware import LoggingMiddleware
+from app.observability.logging import setup_logging
+
+# Initialize structured logging configuration
+setup_logging()
 
 app = FastAPI(
     title="QuickBite Agentic Analytics API",
     version="1.0.0",
     description="Agentic AI decision-support platform for QuickBite QSR analytics.",
 )
+
+# Add logging middleware first to trace all incoming requests
+app.add_middleware(LoggingMiddleware)
 
 app.add_middleware(
     CORSMiddleware,

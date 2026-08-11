@@ -1,0 +1,153 @@
+"""Orchestrator Agent routing user requests, selecting tools, and coordinating agent workflows."""
+
+import uuid
+from app.analytics.duckdb_service import DuckDBService, get_duckdb_service
+from app.core.types import AgentState, AgentTraceStep
+from app.llm.groq_client import GroqClient, get_groq_client
+from app.llm.prompts import ORCHESTRATOR_SYSTEM_PROMPT
+from app.llm.schemas import OrchestratorPlan
+from app.tools.registry import TOOL_REGISTRY, get_tool
+from app.agents.investigation import InvestigationAgent
+from app.agents.insight import InsightAgent
+
+
+class OrchestratorAgent:
+    """Agent A: Primary entrypoint orchestrating intent classification, tool execution, investigation, and insight synthesis."""
+
+    def __init__(self, db: DuckDBService | None = None, llm_client: GroqClient | None = None):
+        self.db = db or get_duckdb_service()
+        self.llm_client = llm_client or get_groq_client()
+        self.investigation_agent = InvestigationAgent(self.db)
+        self.insight_agent = InsightAgent(self.llm_client)
+
+    def run(self, question: str, request_id: str | None = None) -> AgentState:
+        """Processes a natural language query end-to-end through the agent workflow."""
+        req_id = request_id or f"req_{uuid.uuid4().hex[:8]}"
+
+        state = AgentState(
+            request_id=req_id,
+            question=question,
+        )
+
+        state.agent_trace.append(
+            AgentTraceStep(
+                agent="orchestrator",
+                action="start",
+                output_summary=f"Received query: '{question}'",
+            )
+        )
+
+        # Step 1: Create execution plan using LLM (or mock)
+        prompt = f"User Question: {question}"
+        try:
+            plan_dict = self.llm_client.generate_json(prompt, system_prompt=ORCHESTRATOR_SYSTEM_PROMPT)
+            plan = OrchestratorPlan.model_validate(plan_dict)
+        except Exception:
+            plan = self._fallback_plan(question)
+
+        state.intent = plan.intent
+        state.selected_tools = [t for t in plan.selected_tools if t in TOOL_REGISTRY]
+
+        state.agent_trace.append(
+            AgentTraceStep(
+                agent="orchestrator",
+                action="plan_created",
+                output_summary=f"Intent: {plan.intent}, Tools: {state.selected_tools}, Investigation: {plan.requires_investigation}",
+            )
+        )
+
+        # Step 2: Execute selected analytical tools
+        for tool_name in state.selected_tools:
+            tool_fn = get_tool(tool_name)
+            tool_res = tool_fn(db=self.db)
+
+            # Store serializable tool result
+            if hasattr(tool_res, "model_dump"):
+                state.tool_results[tool_name] = tool_res.model_dump()
+            else:
+                state.tool_results[tool_name] = tool_res
+
+            state.agent_trace.append(
+                AgentTraceStep(
+                    agent="orchestrator",
+                    action="execute_tool",
+                    tool=tool_name,
+                    output_summary=f"Tool '{tool_name}' executed successfully",
+                )
+            )
+
+        # Step 3: Trigger Investigation Agent if required or intent is root cause
+        if plan.requires_investigation or plan.intent == "STORE_ROOT_CAUSE":
+            state = self.investigation_agent.run(state)
+
+        # Step 4: Synthesize final answer using Insight Agent
+        state = self.insight_agent.run(state)
+
+        state.agent_trace.append(
+            AgentTraceStep(
+                agent="orchestrator",
+                action="complete",
+                output_summary="Orchestration workflow completed successfully",
+            )
+        )
+
+        return state
+
+    def _fallback_plan(self, question: str) -> OrchestratorPlan:
+        """Deterministic keyword-based intent resolution fallback."""
+        q_lower = question.lower()
+
+        if "consistently declined" in q_lower or "reasons" in q_lower:
+            return OrchestratorPlan(
+                intent="STORE_ROOT_CAUSE",
+                selected_tools=["find_consistently_declining_stores"],
+                requires_investigation=True,
+            )
+        elif "city" in q_lower or "decline" in q_lower:
+            return OrchestratorPlan(
+                intent="CITY_TRENDS",
+                selected_tools=["get_city_revenue_trends"],
+                requires_investigation=False,
+            )
+        elif "top 5 and bottom 5 stores" in q_lower or "store" in q_lower:
+            return OrchestratorPlan(
+                intent="STORE_RANKING",
+                selected_tools=["get_store_rankings"],
+                requires_investigation=False,
+            )
+        elif "channel" in q_lower or "swiggy" in q_lower or "zomato" in q_lower:
+            return OrchestratorPlan(
+                intent="CHANNEL_PERFORMANCE",
+                selected_tools=["get_channel_performance"],
+                requires_investigation=False,
+            )
+        elif "sku" in q_lower or "quantity" in q_lower:
+            return OrchestratorPlan(
+                intent="SKU_PERFORMANCE",
+                selected_tools=["get_top_skus"],
+                requires_investigation=False,
+            )
+        elif "city" in q_lower or "decline" in q_lower:
+            return OrchestratorPlan(
+                intent="CITY_TRENDS",
+                selected_tools=["get_city_revenue_trends"],
+                requires_investigation=False,
+            )
+        elif "weekend" in q_lower or "weekday" in q_lower:
+            return OrchestratorPlan(
+                intent="WEEKEND_WEEKDAY",
+                selected_tools=["get_weekend_weekday_performance"],
+                requires_investigation=False,
+            )
+        elif "festive" in q_lower or "diwali" in q_lower or "pujo" in q_lower:
+            return OrchestratorPlan(
+                intent="FESTIVE_PERFORMANCE",
+                selected_tools=["get_festive_performance"],
+                requires_investigation=False,
+            )
+
+        return OrchestratorPlan(
+            intent="OVERALL_METRICS",
+            selected_tools=["get_last_3_month_metrics"],
+            requires_investigation=False,
+        )

@@ -290,3 +290,38 @@ Run backend and frontend separately with hot-reloading for local development:
 - **Request Tracing:** Every HTTP request receives or preserves an `X-Request-ID` header.
 - **Secret Redaction:** Logs automatically scrub secret strings matching `gsk_*` or `GROQ_API_KEY`, replacing them with `[REDACTED_API_KEY]`.
 - **SQL Safety:** No text-to-SQL or arbitrary code execution is permitted. The LLM only selects from registered analytical tools.
+
+---
+
+## 9. Docker Setup & CI/CD Deployment
+
+### Local Docker Build & Run
+
+Build and run the lightweight single-container application locally:
+
+```bash
+# Build Docker image
+docker build -t quickbite-analytics:latest .
+
+# Run container on port 8000
+docker run -p 8000:8000 -e GROQ_API_KEY="your_groq_api_key" quickbite-analytics:latest
+```
+
+---
+
+### Automated Deployment Workflow (`.github/workflows/deploy.yml`)
+
+The repository includes a automated GitHub Actions workflow triggered on pushing version tags matching `v*` (e.g., `v1.0.0`):
+
+1. **Trigger:** `git push origin v1.0.0`
+2. **Build:** Builds the multi-stage Docker image (`Dockerfile`).
+3. **Publish:** Tags and pushes the container to Docker Hub as both `<DOCKERHUB_USERNAME>/quickbite-analytics:v1.0.0` and `<DOCKERHUB_USERNAME>/quickbite-analytics:latest`.
+4. **Deploy:** Automatically triggers Render Web Service deployment via Render Deploy Hook.
+
+#### Required GitHub Repository Secrets
+
+Configure the following secrets in GitHub Repository Settings (`Settings` → `Secrets and variables` → `Actions`):
+
+* `DOCKERHUB_USERNAME`: Your Docker Hub username.
+* `DOCKERHUB_TOKEN`: Your Docker Hub Personal Access Token (PAT).
+* `RENDER_DEPLOY_HOOK_URL`: Your Render Web Service deploy hook URL (from Render Dashboard settings).

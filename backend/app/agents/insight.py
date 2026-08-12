@@ -1,10 +1,11 @@
-"""Insight Synthesizer Agent converting tool results into data-grounded business insights."""
-
 import json
+import structlog
 from app.core.types import AgentState, AgentTraceStep
 from app.llm.groq_client import GroqClient, get_groq_client
 from app.llm.prompts import INSIGHT_SYSTEM_PROMPT
 from app.llm.schemas import InsightSynthesis, KeyTakeaway
+
+logger = structlog.get_logger(__name__)
 
 
 class InsightAgent:
@@ -15,6 +16,7 @@ class InsightAgent:
 
     def run(self, state: AgentState) -> AgentState:
         """Synthesizes final answer from state tool results and investigation findings."""
+        logger.info("insight.synthesis_started", request_id=state.request_id)
         trace_step = AgentTraceStep(
             agent="insight_agent",
             action="synthesize_insight",
@@ -48,6 +50,7 @@ class InsightAgent:
             final_text += f"\n\n**Key Takeaways:**\n{takeaways_text}"
 
         state.final_answer = final_text
+        logger.info("insight.synthesis_completed", headline=synthesis.headline)
         state.agent_trace.append(
             AgentTraceStep(
                 agent="insight_agent",

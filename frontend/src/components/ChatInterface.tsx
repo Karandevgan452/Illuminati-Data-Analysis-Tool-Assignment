@@ -9,6 +9,7 @@ import { MetricCards } from './MetricCards';
 import { DataTable } from './DataTable';
 import { AnalyticsCharts } from './AnalyticsCharts';
 import { DeveloperTraceModal } from './DeveloperTraceModal';
+import { MarkdownRenderer } from './MarkdownRenderer';
 
 export const ChatInterface: React.FC = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -101,14 +102,16 @@ export const ChatInterface: React.FC = () => {
                     : 'glass-card border border-slate-800 bg-slate-900/90 text-slate-200'
                 }`}
               >
-                {/* Text Content */}
-                <div className="prose prose-invert max-w-none text-sm leading-relaxed whitespace-pre-line">
-                  {msg.content}
-                </div>
+                {/* Formatted Markdown Content */}
+                {msg.role === 'user' ? (
+                  <div className="text-sm font-medium leading-relaxed">{msg.content}</div>
+                ) : (
+                  <MarkdownRenderer content={msg.content} />
+                )}
 
                 {/* Structured Assistant Data (Metrics, Charts, Tables, Trace) */}
                 {msg.role === 'assistant' && msg.response && (
-                  <div className="mt-5 pt-4 border-t border-slate-800">
+                  <div className="mt-5 pt-4 border-t border-slate-800/80">
                     <MetricCards toolResults={msg.response.tool_results} />
                     <AnalyticsCharts toolResults={msg.response.tool_results} />
                     <DataTable toolResults={msg.response.tool_results} />

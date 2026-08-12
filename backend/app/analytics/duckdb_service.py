@@ -3,8 +3,11 @@
 from typing import Any
 import duckdb
 import pandas as pd
+import structlog
 from app.core.errors import ToolExecutionError
 from app.data.loader import get_data_loader
+
+logger = structlog.get_logger(__name__)
 
 
 class DuckDBService:
@@ -21,18 +24,26 @@ class DuckDBService:
         """Executes a SQL SELECT query with parameters and returns a Pandas DataFrame."""
         try:
             if params:
-                return self.conn.execute(sql, params).df()
-            return self.conn.execute(sql).df()
+                df = self.conn.execute(sql, params).df()
+            else:
+                df = self.conn.execute(sql).df()
+            logger.info("duckdb.query_executed", row_count=len(df))
+            return df
         except Exception as e:
+            logger.error("duckdb.query_failed", error=str(e), sql=sql)
             raise ToolExecutionError(f"DuckDB query execution failed: {e}", details={"sql": sql})
 
     def query_one(self, sql: str, params: list[Any] | dict[str, Any] | None = None) -> tuple | None:
         """Executes a query and returns the first row tuple or None."""
         try:
             if params:
-                return self.conn.execute(sql, params).fetchone()
-            return self.conn.execute(sql).fetchone()
+                res = self.conn.execute(sql, params).fetchone()
+            else:
+                res = self.conn.execute(sql).fetchone()
+            logger.info("duckdb.fetchone_executed", found=res is not None)
+            return res
         except Exception as e:
+            logger.error("duckdb.fetchone_failed", error=str(e), sql=sql)
             raise ToolExecutionError(f"DuckDB fetchone query failed: {e}", details={"sql": sql})
 
     def query_dicts(self, sql: str, params: list[Any] | dict[str, Any] | None = None) -> list[dict[str, Any]]:

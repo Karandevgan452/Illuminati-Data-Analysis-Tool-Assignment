@@ -1,10 +1,8 @@
-import { Header } from '@/components/Header';
 import { ChatInterface } from '@/components/ChatInterface';
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-slate-950">
-      <Header />
+    <main className="h-screen w-screen bg-slate-950 overflow-hidden">
       <ChatInterface />
     </main>
   );

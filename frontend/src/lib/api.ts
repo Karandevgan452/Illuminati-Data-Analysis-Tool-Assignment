@@ -1,6 +1,6 @@
 import { ChatResponse, SystemMetadata } from '@/types';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || '';
 
 export async function sendChatMessage(question: string): Promise<ChatResponse> {
   const res = await fetch(`${API_BASE}/api/chat`, {

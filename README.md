@@ -231,34 +231,56 @@ cp ../.env.example .env
 ### Run Backend Tests
 
 ```bash
-PYTHONPATH=app .venv/bin/pytest backend/tests
+PYTHONPATH=app .venv/bin/pytest tests
 ```
-
-### Start Backend FastAPI Server
-
-```bash
-.venv/bin/uvicorn app.main:app --reload --port 8000
-```
-
-Backend will run at: `http://localhost:8000` (Swagger docs at `http://localhost:8000/docs`).
 
 ---
 
-### Frontend Setup
+### Option A: Single-Server Unified Execution (Production / Local Preview)
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+Serve both the static Next.js frontend and FastAPI APIs from a single FastAPI server process on port 8000:
 
-Frontend will run at: `http://localhost:3000`.
+1. **Build the Next.js Static Export:**
+   ```bash
+   cd frontend
+   npm install
+   npm run build
+   cd ..
+   ```
+   *This generates the static export inside `frontend/out/`.*
 
-### Build Frontend for Production
+2. **Start the Unified FastAPI Server:**
+   ```bash
+   cd backend
+   .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+   ```
 
-```bash
-npm --prefix frontend run build
-```
+3. **Access Application:**
+   * **Unified Web App & Dashboard:** `http://localhost:8000`
+   * **API Health Check:** `http://localhost:8000/api/health`
+   * **API Swagger Documentation:** `http://localhost:8000/docs`
+
+---
+
+### Option B: Two-Server Local Development
+
+Run backend and frontend separately with hot-reloading for local development:
+
+1. **Start Backend FastAPI Server:**
+   ```bash
+   cd backend
+   .venv/bin/uvicorn app.main:app --reload --port 8000
+   ```
+   Backend runs at: `http://localhost:8000`.
+
+2. **Start Frontend Next.js Dev Server:**
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+   Frontend runs at: `http://localhost:3000`.
+
 
 ---
 

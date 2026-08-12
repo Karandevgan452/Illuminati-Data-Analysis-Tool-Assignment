@@ -34,7 +34,14 @@ class GroqClient:
         messages = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
-        messages.append({"role": "user", "content": prompt})
+
+        user_content = prompt
+        if json_mode:
+            combined_text = (system_prompt or "") + " " + prompt
+            if "json" not in combined_text.lower():
+                user_content = f"{prompt}\n\nPlease respond in valid JSON format."
+
+        messages.append({"role": "user", "content": user_content})
 
         try:
             kwargs: dict[str, Any] = {
@@ -80,16 +87,16 @@ class GroqClient:
                 "selected_tools": ["find_consistently_declining_stores"],
                 "requires_investigation": True
             })
+        elif "top 5 and bottom 5 stores" in lower_p or ("top 5" in lower_p and "store" in lower_p):
+            return json.dumps({
+                "intent": "STORE_RANKING",
+                "selected_tools": ["get_store_rankings"],
+                "requires_investigation": False
+            })
         elif "city" in lower_p or "decline" in lower_p:
             return json.dumps({
                 "intent": "CITY_TRENDS",
                 "selected_tools": ["get_city_revenue_trends"],
-                "requires_investigation": False
-            })
-        elif "top 5 and bottom 5 stores" in lower_p or "top 5 stores" in lower_p:
-            return json.dumps({
-                "intent": "STORE_RANKING",
-                "selected_tools": ["get_store_rankings"],
                 "requires_investigation": False
             })
         elif "total revenue" in lower_p or "last 3 months" in lower_p:
@@ -110,19 +117,13 @@ class GroqClient:
                 "selected_tools": ["get_top_skus"],
                 "requires_investigation": False
             })
-        elif "city" in lower_p or "decline" in lower_p:
-            return json.dumps({
-                "intent": "CITY_TRENDS",
-                "selected_tools": ["get_city_revenue_trends"],
-                "requires_investigation": False
-            })
         elif "weekend" in lower_p or "weekday" in lower_p:
             return json.dumps({
                 "intent": "WEEKEND_WEEKDAY",
                 "selected_tools": ["get_weekend_weekday_performance"],
                 "requires_investigation": False
             })
-        elif "festive" in lower_p or "diwali" in lower_p:
+        elif "festive" in lower_p or "diwali" in lower_p or "pujo" in lower_p:
             return json.dumps({
                 "intent": "FESTIVE_PERFORMANCE",
                 "selected_tools": ["get_festive_performance"],

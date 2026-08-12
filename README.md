@@ -231,34 +231,56 @@ cp ../.env.example .env
 ### Run Backend Tests
 
 ```bash
-PYTHONPATH=app .venv/bin/pytest backend/tests
+PYTHONPATH=app .venv/bin/pytest tests
 ```
-
-### Start Backend FastAPI Server
-
-```bash
-.venv/bin/uvicorn app.main:app --reload --port 8000
-```
-
-Backend will run at: `http://localhost:8000` (Swagger docs at `http://localhost:8000/docs`).
 
 ---
 
-### Frontend Setup
+### Option A: Single-Server Unified Execution (Production / Local Preview)
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+Serve both the static Next.js frontend and FastAPI APIs from a single FastAPI server process on port 8000:
 
-Frontend will run at: `http://localhost:3000`.
+1. **Build the Next.js Static Export:**
+   ```bash
+   cd frontend
+   npm install
+   npm run build
+   cd ..
+   ```
+   *This generates the static export inside `frontend/out/`.*
 
-### Build Frontend for Production
+2. **Start the Unified FastAPI Server:**
+   ```bash
+   cd backend
+   .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+   ```
 
-```bash
-npm --prefix frontend run build
-```
+3. **Access Application:**
+   * **Unified Web App & Dashboard:** `http://localhost:8000`
+   * **API Health Check:** `http://localhost:8000/api/health`
+   * **API Swagger Documentation:** `http://localhost:8000/docs`
+
+---
+
+### Option B: Two-Server Local Development
+
+Run backend and frontend separately with hot-reloading for local development:
+
+1. **Start Backend FastAPI Server:**
+   ```bash
+   cd backend
+   .venv/bin/uvicorn app.main:app --reload --port 8000
+   ```
+   Backend runs at: `http://localhost:8000`.
+
+2. **Start Frontend Next.js Dev Server:**
+   ```bash
+   cd frontend
+   npm install
+   npm run dev
+   ```
+   Frontend runs at: `http://localhost:3000`.
+
 
 ---
 
@@ -268,3 +290,38 @@ npm --prefix frontend run build
 - **Request Tracing:** Every HTTP request receives or preserves an `X-Request-ID` header.
 - **Secret Redaction:** Logs automatically scrub secret strings matching `gsk_*` or `GROQ_API_KEY`, replacing them with `[REDACTED_API_KEY]`.
 - **SQL Safety:** No text-to-SQL or arbitrary code execution is permitted. The LLM only selects from registered analytical tools.
+
+---
+
+## 9. Docker Setup & CI/CD Deployment
+
+### Local Docker Build & Run
+
+Build and run the lightweight single-container application locally:
+
+```bash
+# Build Docker image
+docker build -t quickbite-analytics:latest .
+
+# Run container on port 8000
+docker run -p 8000:8000 -e GROQ_API_KEY="your_groq_api_key" quickbite-analytics:latest
+```
+
+---
+
+### Automated Deployment Workflow (`.github/workflows/deploy.yml`)
+
+The repository includes a automated GitHub Actions workflow triggered on pushing version tags matching `v*` (e.g., `v1.0.0`):
+
+1. **Trigger:** `git push origin v1.0.0`
+2. **Build:** Builds the multi-stage Docker image (`Dockerfile`).
+3. **Publish:** Tags and pushes the container to Docker Hub as both `<DOCKERHUB_USERNAME>/quickbite-analytics:v1.0.0` and `<DOCKERHUB_USERNAME>/quickbite-analytics:latest`.
+4. **Deploy:** Automatically triggers Render Web Service deployment via Render Deploy Hook.
+
+#### Required GitHub Repository Secrets
+
+Configure the following secrets in GitHub Repository Settings (`Settings` → `Secrets and variables` → `Actions`):
+
+* `DOCKERHUB_USERNAME`: Your Docker Hub username.
+* `DOCKERHUB_TOKEN`: Your Docker Hub Personal Access Token (PAT).
+* `RENDER_DEPLOY_HOOK_URL`: Your Render Web Service deploy hook URL (from Render Dashboard settings).

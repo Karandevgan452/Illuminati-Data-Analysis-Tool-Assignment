@@ -10,19 +10,28 @@ def test_groq_client_mock_completion_intent_planning():
     client = get_groq_client()
 
     # Question 1: Total revenue
-    res1 = client.generate_json("What were the total revenue and orders for the last 3 months?")
+    res1 = client.generate_json(
+        "What were the total revenue and orders for the last 3 months?",
+        system_prompt=ORCHESTRATOR_SYSTEM_PROMPT,
+    )
     plan1 = OrchestratorPlan.model_validate(res1)
     assert plan1.intent == "OVERALL_METRICS"
     assert "get_last_3_month_metrics" in plan1.selected_tools
 
     # Question 2: Top stores
-    res2 = client.generate_json("Which are the top 5 and bottom 5 stores by revenue?")
+    res2 = client.generate_json(
+        "Which are the top 5 and bottom 5 stores by revenue?",
+        system_prompt=ORCHESTRATOR_SYSTEM_PROMPT,
+    )
     plan2 = OrchestratorPlan.model_validate(res2)
     assert plan2.intent == "STORE_RANKING"
     assert "get_store_rankings" in plan2.selected_tools
 
     # Question 8: Declining stores
-    res8 = client.generate_json("Which stores have consistently declined in the last 3 months and why?")
+    res8 = client.generate_json(
+        "Which stores have consistently declined in the last 3 months and why?",
+        system_prompt=ORCHESTRATOR_SYSTEM_PROMPT,
+    )
     plan8 = OrchestratorPlan.model_validate(res8)
     assert plan8.intent == "STORE_ROOT_CAUSE"
     assert "find_consistently_declining_stores" in plan8.selected_tools

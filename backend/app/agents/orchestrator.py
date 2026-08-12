@@ -58,6 +58,8 @@ class OrchestratorAgent:
 
         # Step 2: Execute selected analytical tools
         for tool_name in state.selected_tools:
+            if tool_name == "analyze_store_drivers":
+                continue  # Executed per store ID by InvestigationAgent
             tool_fn = get_tool(tool_name)
             tool_res = tool_fn(db=self.db)
 

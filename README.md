@@ -1,7 +1,7 @@
 # QuickBite Agentic Analytics — Production Platform Documentation
 
 > **QuickBite QSR Agentic Decision-Support Platform**  
-> An enterprise-grade, agentic AI analytics engine designed for QuickBite QSR operations. It interprets natural-language business questions, generates structured tool execution plans, executes deterministic SQL queries over DuckDB, conducts multi-step root-cause investigations, and synthesizes evidence-backed business insights.
+> An agentic AI analytics engine designed for QuickBite QSR operations. It interprets natural-language business questions, generates structured tool execution plans, executes deterministic SQL queries over DuckDB, conducts multi-step root-cause investigations, and synthesizes evidence-backed business insights.
 
 ---
 

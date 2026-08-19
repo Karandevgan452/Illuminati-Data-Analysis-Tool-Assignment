@@ -22,6 +22,8 @@ class InvestigationAgent:
         trace_step = AgentTraceStep(
             agent="investigation_agent",
             action="start_investigation",
+            execution_type="deterministic",
+            model="investigation_core",
             output_summary="Beginning multi-dimensional driver analysis",
         )
         state.agent_trace.append(trace_step)
@@ -55,7 +57,9 @@ class InvestigationAgent:
             AgentTraceStep(
                 agent="investigation_agent",
                 action="complete_investigation",
-                output_summary=f"Investigated {len(target_stores)} declining stores and identified driver candidates",
+                execution_type="deterministic",
+                model="duckdb_sql",
+                output_summary=f"Investigated {len(target_stores)} declining stores deterministically via DuckDB multi-dimensional driver analysis",
             )
         )
 

@@ -4,7 +4,10 @@ export interface AgentTraceStep {
   tool?: string | null;
   input_args?: Record<string, any> | null;
   output_summary?: string | null;
+  execution_type?: 'llm' | 'deterministic' | string | null;
+  model?: string | null;
 }
+
 
 export interface ChatResponse {
   request_id: string;

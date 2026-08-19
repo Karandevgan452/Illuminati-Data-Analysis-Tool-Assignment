@@ -16,6 +16,9 @@ class AgentTraceStep(BaseModel):
     tool: str | None = None
     input_args: dict[str, Any] | None = None
     output_summary: str | None = None
+    execution_type: str = "deterministic"  # "llm" | "deterministic"
+    model: str | None = None  # e.g., "openai/gpt-oss-120b", "duckdb_sql", "rule_engine", "template_engine"
+
 
 
 class AgentState(BaseModel):

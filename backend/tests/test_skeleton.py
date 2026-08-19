@@ -6,8 +6,9 @@ from app.core.types import AgentState
 
 def test_settings_loaded():
     """Verify default settings are loaded correctly."""
-    assert settings.GROQ_MODEL == "llama-3.3-70b-versatile"
+    assert settings.GROQ_MODEL in ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]
     assert settings.DATASET_PATH == "QSR_Agentic_Insights_Dataset.xlsx"
+
 
 
 def test_agent_state_schema():

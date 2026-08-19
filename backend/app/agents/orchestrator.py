@@ -38,18 +38,30 @@ class OrchestratorAgent:
             AgentTraceStep(
                 agent="orchestrator",
                 action="start",
+                execution_type="deterministic",
+                model="orchestrator_core",
                 output_summary=f"Received query: '{question}'",
             )
         )
 
-        # Step 1: Create execution plan using LLM (or mock)
+        # Step 1: Create execution plan using LLM (or deterministic fallback)
         prompt = f"User Question: {question}"
-        try:
-            plan_dict = self.llm_client.generate_json(prompt, system_prompt=ORCHESTRATOR_SYSTEM_PROMPT)
-            plan = OrchestratorPlan.model_validate(plan_dict)
-        except Exception as e:
-            logger.warning("orchestrator.fallback_plan_used", error=str(e))
+        is_llm_plan = False
+        model_used: str | None = None
+
+        if not getattr(self.llm_client, "_is_dummy", False) and getattr(self.llm_client, "client", None) is not None:
+            try:
+                plan_dict = self.llm_client.generate_json(prompt, system_prompt=ORCHESTRATOR_SYSTEM_PROMPT)
+                plan = OrchestratorPlan.model_validate(plan_dict)
+                is_llm_plan = True
+                model_used = getattr(self.llm_client, "model", "groq")
+            except Exception as e:
+                logger.warning("orchestrator.fallback_plan_used", error=str(e))
+                plan = self._fallback_plan(question)
+                model_used = "rule_based_fallback"
+        else:
             plan = self._fallback_plan(question)
+            model_used = "rule_based_fallback"
 
         state.intent = plan.intent
         state.selected_tools = [t for t in plan.selected_tools if t in TOOL_REGISTRY]
@@ -59,17 +71,21 @@ class OrchestratorAgent:
             intent=state.intent,
             selected_tools=state.selected_tools,
             requires_investigation=plan.requires_investigation,
+            execution_type="llm" if is_llm_plan else "deterministic",
+            model=model_used,
         )
 
         state.agent_trace.append(
             AgentTraceStep(
                 agent="orchestrator",
                 action="plan_created",
-                output_summary=f"Intent: {plan.intent}, Tools: {state.selected_tools}, Investigation: {plan.requires_investigation}",
+                execution_type="llm" if is_llm_plan else "deterministic",
+                model=model_used,
+                output_summary=f"Plan ({'LLM: ' + str(model_used) if is_llm_plan else 'Deterministic Rule Engine'}): Intent={plan.intent}, Tools={state.selected_tools}, Investigation={plan.requires_investigation}",
             )
         )
 
-        # Step 2: Execute selected analytical tools
+        # Step 2: Execute selected analytical tools (Deterministic DuckDB SQL Layer)
         for tool_name in state.selected_tools:
             if tool_name == "analyze_store_drivers":
                 continue  # Executed per store ID by InvestigationAgent
@@ -91,7 +107,9 @@ class OrchestratorAgent:
                     agent="orchestrator",
                     action="execute_tool",
                     tool=tool_name,
-                    output_summary=f"Tool '{tool_name}' executed successfully",
+                    execution_type="deterministic",
+                    model="duckdb_sql",
+                    output_summary=f"Tool '{tool_name}' executed deterministically via DuckDB SQL",
                 )
             )
 
@@ -108,6 +126,8 @@ class OrchestratorAgent:
             AgentTraceStep(
                 agent="orchestrator",
                 action="complete",
+                execution_type="deterministic",
+                model="orchestrator_core",
                 output_summary="Orchestration workflow completed successfully",
             )
         )

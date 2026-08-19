@@ -7,7 +7,8 @@ class Settings(BaseSettings):
 
     # LLM Settings
     GROQ_API_KEY: str = "gsk_dummy_groq_api_key_placeholder"
-    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
+
 
     # Dataset Settings
     DATASET_PATH: str = "QSR_Agentic_Insights_Dataset.xlsx"

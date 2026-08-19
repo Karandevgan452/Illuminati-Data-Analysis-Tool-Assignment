@@ -1,10 +1,11 @@
-"""Groq LLM Client abstraction for centralized LLM interaction and structured JSON parsing."""
-
 import json
 from typing import Any
+import structlog
 from groq import Groq
 from app.core.config import settings
 from app.core.errors import LLMExecutionError
+
+logger = structlog.get_logger(__name__)
 
 
 class GroqClient:
@@ -29,6 +30,7 @@ class GroqClient:
     ) -> str:
         """Sends a completion request to Groq LLM. In mock/dummy mode, returns deterministic response."""
         if self._is_dummy or self.client is None:
+            logger.info("llm.mock_fallback_triggered", model="mock", prompt_preview=prompt[:100])
             return self._mock_completion(prompt, json_mode)
 
         messages = []
@@ -43,6 +45,13 @@ class GroqClient:
 
         messages.append({"role": "user", "content": user_content})
 
+        logger.info(
+            "llm.request_initiated",
+            model=self.model,
+            json_mode=json_mode,
+            prompt_preview=user_content[:150],
+        )
+
         try:
             kwargs: dict[str, Any] = {
                 "model": self.model,
@@ -56,12 +65,24 @@ class GroqClient:
             content = response.choices[0].message.content
             if not content:
                 raise LLMExecutionError("Empty content returned from Groq API")
+
+            usage = getattr(response, "usage", None)
+            logger.info(
+                "llm.response_received",
+                model=self.model,
+                response_content=content,
+                prompt_tokens=getattr(usage, "prompt_tokens", None),
+                completion_tokens=getattr(usage, "completion_tokens", None),
+                total_tokens=getattr(usage, "total_tokens", None),
+            )
             return content
         except Exception as e:
+            logger.error("llm.request_failed", model=self.model, error=str(e))
             if json_mode:
                 # Attempt fallback or re-raise
                 raise LLMExecutionError(f"Groq API completion failed: {e}")
             raise LLMExecutionError(f"Groq API error: {e}")
+
 
     def generate_json(
         self,

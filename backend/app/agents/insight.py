@@ -17,12 +17,16 @@ class InsightAgent:
     def run(self, state: AgentState) -> AgentState:
         """Synthesizes final answer from state tool results and investigation findings."""
         logger.info("insight.synthesis_started", request_id=state.request_id)
+        is_llm_mode = not getattr(self.llm_client, "_is_dummy", False) and getattr(self.llm_client, "client", None) is not None
         trace_step = AgentTraceStep(
             agent="insight_agent",
             action="synthesize_insight",
-            output_summary="Synthesizing final business answer",
+            execution_type="llm" if is_llm_mode else "deterministic",
+            model=getattr(self.llm_client, "model", None) if is_llm_mode else "deterministic_template",
+            output_summary=f"Synthesizing final business answer ({'LLM: ' + str(getattr(self.llm_client, 'model', 'groq')) if is_llm_mode else 'Deterministic Template Engine'})",
         )
         state.agent_trace.append(trace_step)
+
 
         # Formulate input context for LLM
         context = {
@@ -33,15 +37,23 @@ class InsightAgent:
         }
         prompt = f"User Question: {state.question}\n\nVerified Analytical Results:\n{json.dumps(context, indent=2)}"
 
-        if getattr(self.llm_client, "_is_dummy", False):
+        is_llm_synthesis = False
+        synthesis_model: str | None = None
+
+        if getattr(self.llm_client, "_is_dummy", False) or getattr(self.llm_client, "client", None) is None:
             synthesis = self._fallback_synthesis(state)
+            synthesis_model = "deterministic_template"
         else:
             try:
                 res_dict = self.llm_client.generate_json(prompt, system_prompt=INSIGHT_SYSTEM_PROMPT)
                 synthesis = InsightSynthesis.model_validate(res_dict)
-            except Exception:
+                is_llm_synthesis = True
+                synthesis_model = getattr(self.llm_client, "model", "groq")
+            except Exception as e:
+                logger.warning("insight.fallback_synthesis_used", error=str(e))
                 # Deterministic fallback formatting directly from tool results
                 synthesis = self._fallback_synthesis(state)
+                synthesis_model = "deterministic_template"
 
         # Construct final text answer
         takeaways_text = "\n".join([f"- **{t.title}**: {t.text}" for t in synthesis.key_takeaways])
@@ -50,12 +62,19 @@ class InsightAgent:
             final_text += f"\n\n**Key Takeaways:**\n{takeaways_text}"
 
         state.final_answer = final_text
-        logger.info("insight.synthesis_completed", headline=synthesis.headline)
+        logger.info(
+            "insight.synthesis_completed",
+            headline=synthesis.headline,
+            execution_type="llm" if is_llm_synthesis else "deterministic",
+            model=synthesis_model,
+        )
         state.agent_trace.append(
             AgentTraceStep(
                 agent="insight_agent",
                 action="complete_insight",
-                output_summary="Generated evidence-grounded final answer",
+                execution_type="llm" if is_llm_synthesis else "deterministic",
+                model=synthesis_model,
+                output_summary=f"Generated {'LLM narrative (' + str(synthesis_model) + ')' if is_llm_synthesis else 'deterministic template-based narrative'} grounded strictly in verified analytics",
             )
         )
         return state
